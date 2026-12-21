@@ -1,0 +1,90 @@
+import os
+import json
+from telegram import Update
+from telegram.ext import (
+    ApplicationBuilder, CommandHandler,
+    MessageHandler, ContextTypes, filters
+)
+
+TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_ID = 5264781611
+DB_FILE = "kinolar.json"
+
+
+def load_movies():
+    try:
+        with open(DB_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def save_movies(movies):
+    with open(DB_FILE, "w", encoding="utf-8") as f:
+        json.dump(movies, f, ensure_ascii=False)
+
+
+movies = load_movies()
+
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "Assalomu alaykum! Kino kodini yuboring."
+    )
+
+
+async def video_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    video_id = update.message.video.file_id
+    context.user_data["new_video"] = video_id
+
+    await update.message.reply_text(
+        "Video qabul qilindi. Endi unga kino kodini yuboring."
+    )
+
+
+async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    code = update.message.text.strip()
+
+    if user_id == ADMIN_ID and "new_video" in context.user_data:
+        movies[code] = context.user_data.pop("new_video")
+        save_movies(movies)
+        await update.message.reply_text(
+            f"✅ Kino {code} kodi bilan saqlandi."
+        )
+        return
+
+    if code in movies:
+        await update.message.reply_video(video=movies[code])
+    else:
+        await update.message.reply_text(
+            "Bunday kino kodi topilmadi. Kodni tekshirib qayta yuboring."
+        )
+
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "Kino ko‘rish uchun uning kodini yuboring."
+    )
+
+
+def main():
+    if not TOKEN:
+        raise RuntimeError("BOT_TOKEN sozlamasi kiritilmagan")
+
+    app = ApplicationBuilder().token(TOKEN).build()
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(MessageHandler(filters.VIDEO, video_handler))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
+
+    print("Bot ishga tushdi!")
+    app.run_polling()
+
+
+if __name__ == "__main__":
+    main()
