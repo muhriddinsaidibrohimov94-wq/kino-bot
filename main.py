@@ -1,7 +1,7 @@
 
 import os
 import json
-from telegram import Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     ApplicationBuilder, CommandHandler,
     MessageHandler, ContextTypes, filters
@@ -9,6 +9,7 @@ from telegram.ext import (
 
 TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_ID = 5264781611
+BOT_USERNAME = "Kin0larm_uz_bot"
 DB_FILE = "kinolar.json"
 
 
@@ -20,7 +21,7 @@ def load_movies():
         return {}
 
 
-def save_movies(movies):
+def save_movies():
     with open(DB_FILE, "w", encoding="utf-8") as f:
         json.dump(movies, f, ensure_ascii=False)
 
@@ -29,8 +30,21 @@ movies = load_movies()
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    count = len(movies)
+
+    keyboard = [[
+        InlineKeyboardButton(
+            "🔗 Bot manzili",
+            url=f"https://t.me/{BOT_USERNAME}"
+        )
+    ]]
+
     await update.message.reply_text(
-        "Assalomu alaykum! 🎬 Kino kodini yuboring."
+        f"🎬 KINOLAR UZ BOT\n\n"
+        f"🍿 Yuklangan kinolar: {count} ta\n\n"
+        f"🔎 Kino ko‘rish uchun uning kodini yuboring!\n\n"
+        f"🔗 https://t.me/{BOT_USERNAME}",
+        reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
 
@@ -51,7 +65,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if user_id == ADMIN_ID and "new_video" in context.user_data:
         if "new_title" not in context.user_data:
             context.user_data["new_title"] = text
-            await update.message.reply_text("Endi kino kodini yuboring:")
+            await update.message.reply_text("🔢 Endi kino kodini yuboring:")
             return
 
         code = text
@@ -59,10 +73,12 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "file_id": context.user_data.pop("new_video"),
             "title": context.user_data.pop("new_title")
         }
-        save_movies(movies)
+        save_movies()
 
         await update.message.reply_text(
-            f"✅ {movies[code]['title']} {code} kodi bilan saqlandi."
+            f"✅ {movies[code]['title']} saqlandi!\n"
+            f"📌 Kod: {code}\n"
+            f"🎬 Jami kinolar: {len(movies)} ta"
         )
         return
 
@@ -78,13 +94,13 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
     else:
         await update.message.reply_text(
-            "Bunday kino kodi topilmadi. Kodni tekshiring."
+            "❌ Bunday kino kodi topilmadi."
         )
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Kino ko‘rish uchun uning kodini yuboring."
+        "🎬 Kino ko‘rish uchun kino kodini yuboring."
     )
 
 
