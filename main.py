@@ -1,3 +1,4 @@
+
 import os
 import json
 from telegram import Update
@@ -29,7 +30,7 @@ movies = load_movies()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Assalomu alaykum! Kino kodini yuboring."
+        "Assalomu alaykum! 🎬 Kino kodini yuboring."
     )
 
 
@@ -37,31 +38,47 @@ async def video_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID:
         return
 
-    video_id = update.message.video.file_id
-    context.user_data["new_video"] = video_id
+    context.user_data["new_video"] = update.message.video.file_id
+    context.user_data.pop("new_title", None)
 
-    await update.message.reply_text(
-        "Video qabul qilindi. Endi unga kino kodini yuboring."
-    )
+    await update.message.reply_text("🎬 Kino nomini yuboring:")
 
 
 async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
-    code = update.message.text.strip()
+    text = update.message.text.strip()
 
     if user_id == ADMIN_ID and "new_video" in context.user_data:
-        movies[code] = context.user_data.pop("new_video")
+        if "new_title" not in context.user_data:
+            context.user_data["new_title"] = text
+            await update.message.reply_text("Endi kino kodini yuboring:")
+            return
+
+        code = text
+        movies[code] = {
+            "file_id": context.user_data.pop("new_video"),
+            "title": context.user_data.pop("new_title")
+        }
         save_movies(movies)
+
         await update.message.reply_text(
-            f"✅ Kino {code} kodi bilan saqlandi."
+            f"✅ {movies[code]['title']} {code} kodi bilan saqlandi."
         )
         return
 
-    if code in movies:
-        await update.message.reply_video(video=movies[code])
+    if text in movies:
+        movie = movies[text]
+
+        if isinstance(movie, str):
+            await update.message.reply_video(video=movie)
+        else:
+            await update.message.reply_video(
+                video=movie["file_id"],
+                caption=f"🎬 {movie['title']}"
+            )
     else:
         await update.message.reply_text(
-            "Bunday kino kodi topilmadi. Kodni tekshirib qayta yuboring."
+            "Bunday kino kodi topilmadi. Kodni tekshiring."
         )
 
 
@@ -80,7 +97,9 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(MessageHandler(filters.VIDEO, video_handler))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
+    app.add_handler(MessageHandler(
+        filters.TEXT & ~filters.COMMAND, text_handler
+    ))
 
     print("Bot ishga tushdi!")
     app.run_polling()
